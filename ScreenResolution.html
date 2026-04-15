@@ -1,0 +1,2014 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Screen Simulator</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Syne:wght@400;700;800&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --border: #1e1e2e;
+    --accent: #00e5ff;
+    --accent2: #7c3aed;
+    --text: #e2e8f0;
+    --muted: #4a4a6a;
+    --danger: #ff4757;
+    --ok: #22c55e;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  #toolbar {
+    flex-shrink: 0;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  #toolbar .logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 13px;
+    color: var(--accent);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    margin-right: 4px;
+  }
+
+  .sep {
+    width: 1px;
+    height: 28px;
+    background: var(--border);
+    flex-shrink: 0;
+  }
+
+  .field-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .field-group label {
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    white-space: nowrap;
+  }
+
+  input[type="text"], input[type="number"], select {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    padding: 6px 10px;
+    border-radius: 4px;
+    outline: none;
+    transition: border-color .2s;
+  }
+
+  input[type="text"]:focus, input[type="number"]:focus, select:focus {
+    border-color: var(--accent);
+  }
+
+  #url-input { width: 320px; }
+  .dim-input { width: 72px; }
+
+  button {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 7px 14px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all .15s;
+    letter-spacing: .5px;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  #btn-load {
+    background: var(--accent);
+    color: #000;
+  }
+
+  #btn-load:hover { filter: brightness(1.15); }
+
+  #btn-screenshot {
+    background: transparent;
+    border: 1px solid var(--accent2);
+    color: var(--accent2);
+  }
+
+  #btn-screenshot:hover {
+    background: var(--accent2);
+    color: #fff;
+  }
+
+  #btn-fullscreen {
+    background: transparent;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-size: 12px;
+  }
+
+  #btn-fullscreen:hover {
+    background: var(--accent);
+    color: #000;
+  }
+
+  .presets-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .preset-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 10px;
+    padding: 4px 9px;
+    border-radius: 3px;
+    cursor: pointer;
+    transition: all .15s;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
+  .preset-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .preset-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0,229,255,.08);
+  }
+
+  #statusbar {
+    flex-shrink: 0;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 5px 16px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  #statusbar span {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  #statusbar .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--muted);
+  }
+
+  #statusbar .dot.ok { background: var(--ok); }
+  #statusbar .dot.loading { background: var(--accent); animation: pulse 1s infinite; }
+  #statusbar .dot.err { background: var(--danger); }
+
+  @keyframes pulse {
+    0%,100% { opacity: 1; }
+    50% { opacity: .3; }
+  }
+
+  #viewport-area {
+    flex: 1;
+    overflow: auto;
+    background: #07070d;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 24px;
+    position: relative;
+  }
+
+  #viewport-area::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+      linear-gradient(rgba(0,229,255,.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    z-index: 0;
+  }
+
+  #simulator-shell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    position: relative;
+    z-index: 1;
+    flex-shrink: 0;
+    min-width: min(100%, 1400px);
+  }
+
+  #tabbar,
+  #fs-tabbar {
+    width: min(100%, 1200px);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: rgba(17,17,24,.92);
+    box-shadow: 0 10px 30px rgba(0,0,0,.25);
+    backdrop-filter: blur(8px);
+  }
+
+  #tabs,
+  #fs-tabs {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    flex: 1;
+    padding-bottom: 2px;
+  }
+
+  .sim-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 190px;
+    max-width: 280px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #0d0d14;
+    color: var(--muted);
+    cursor: pointer;
+    transition: .15s;
+  }
+
+  .sim-tab:hover {
+    border-color: var(--accent);
+    color: var(--text);
+  }
+
+  .sim-tab.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0,229,255,.08);
+    box-shadow: inset 0 0 0 1px rgba(0,229,255,.15);
+  }
+
+  .sim-tab-main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .sim-tab-title,
+  .sim-tab-sub {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .sim-tab-title {
+    font-size: 11px;
+    color: inherit;
+  }
+
+  .sim-tab-sub {
+    font-size: 9px;
+    color: var(--muted);
+  }
+
+  .sim-tab-close {
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    border-radius: 50%;
+    font-size: 12px;
+    line-height: 1;
+  }
+
+  .sim-tab-close:hover {
+    border-color: var(--danger);
+    color: var(--danger);
+    background: rgba(255,71,87,.08);
+  }
+
+  #btn-new-tab,
+  #btn-new-tab-fs {
+    background: transparent;
+    border: 1px solid var(--accent2);
+    color: var(--accent2);
+  }
+
+  #btn-new-tab:hover,
+  #btn-new-tab-fs:hover {
+    background: var(--accent2);
+    color: #fff;
+  }
+
+  #frame-wrapper {
+    position: relative;
+    z-index: 1;
+    flex-shrink: 0;
+  }
+
+  .device-chrome {
+    background: #1a1a2e;
+    border-radius: 12px;
+    padding: 12px;
+    box-shadow:
+      0 0 0 1px rgba(255,255,255,.07),
+      0 8px 40px rgba(0,0,0,.6),
+      0 0 60px rgba(0,229,255,.05);
+  }
+
+  .device-chrome .chrome-top {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+    padding: 0 2px;
+  }
+
+  .chrome-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+  }
+
+  .chrome-dot.r { background: #ff5f57; }
+  .chrome-dot.y { background: #ffbd2e; }
+  .chrome-dot.g { background: #28c840; }
+
+  .chrome-nav {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 10px;
+  }
+
+  .chrome-nav-btn {
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 1px solid var(--border);
+    background: #10101a;
+    color: var(--text);
+    border-radius: 6px;
+    font-size: 13px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
+  .chrome-nav-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .chrome-nav-btn:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+    border-color: var(--border);
+    color: var(--muted);
+  }
+
+  .chrome-label {
+    margin-left: auto;
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 1px;
+  }
+
+  #frame-container {
+    position: relative;
+    overflow: hidden;
+    background: #fff;
+  }
+
+  #frame-stack,
+  #fs-frame-stack {
+    position: relative;
+  }
+
+  #size-label {
+    position: absolute;
+    bottom: -26px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 10px;
+    color: var(--accent);
+    letter-spacing: 1px;
+    white-space: nowrap;
+    background: var(--bg);
+    padding: 2px 8px;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+  }
+
+  .tab-stage,
+  .fs-wrapper {
+    position: relative;
+    overflow: hidden;
+    background: #fff;
+    display: none;
+  }
+
+  .tab-stage.is-active,
+  .fs-wrapper.is-active {
+    display: block;
+  }
+
+  .tab-frame,
+  .tab-frame-fs {
+    border: none;
+    display: block;
+    transform-origin: top left;
+    background: #fff;
+    width: 100%;
+    height: 100%;
+  }
+
+  .placeholder,
+  .error-overlay {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    text-align: center;
+    padding: 20px;
+    z-index: 10;
+  }
+
+  .placeholder {
+    background: var(--bg);
+    color: var(--muted);
+    gap: 12px;
+    font-size: 11px;
+    letter-spacing: 1px;
+  }
+
+  .placeholder .big {
+    font-size: 40px;
+  }
+
+  .placeholder p {
+    line-height: 1.6;
+  }
+
+  .error-overlay {
+    background: rgba(10,10,15,.92);
+    color: var(--danger);
+    gap: 10px;
+    font-size: 12px;
+  }
+
+  .error-overlay .err-icon {
+    font-size: 32px;
+  }
+
+  .error-overlay p {
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.6;
+    max-width: 360px;
+  }
+
+  #zoom-controls {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    z-index: 100;
+  }
+
+  #zoom-controls button {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 16px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #zoom-controls button:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  #zoom-val {
+    font-size: 9px;
+    color: var(--muted);
+    text-align: center;
+    letter-spacing: 1px;
+  }
+
+  #fs-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: #000;
+    z-index: 9999;
+    flex-direction: column;
+  }
+
+  #fs-overlay.open {
+    display: flex;
+  }
+
+  #fs-topbar {
+    flex-shrink: 0;
+    background: rgba(10,10,15,.92);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    backdrop-filter: blur(8px);
+  }
+
+  #fs-topline {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  #fs-label {
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--accent);
+    letter-spacing: 1px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  #fs-ratio-badge {
+    font-size: 10px;
+    color: var(--muted);
+    background: var(--border);
+    padding: 2px 8px;
+    border-radius: 3px;
+    letter-spacing: 1px;
+  }
+
+  #fs-close {
+    margin-left: auto;
+    background: transparent;
+    border: 1px solid var(--danger);
+    color: var(--danger);
+    font-size: 11px;
+    padding: 5px 12px;
+  }
+
+  #fs-close:hover {
+    background: var(--danger);
+    color: #fff;
+  }
+
+  #fs-stage {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #050508;
+    overflow: hidden;
+    position: relative;
+  }
+
+  #fs-stage::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(0,229,255,.12) 1px, transparent 1px);
+    background-size: 28px 28px;
+    pointer-events: none;
+  }
+
+  #fs-frame-host {
+    position: relative;
+    z-index: 2;
+  }
+
+  body.fs-mode #frame-wrapper {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: #050508;
+  }
+
+  body.fs-mode #frame-wrapper::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(0,229,255,.12) 1px, transparent 1px);
+    background-size: 28px 28px;
+    pointer-events: none;
+  }
+
+  body.fs-mode #frame-container {
+    position: relative;
+    z-index: 2;
+  }
+
+  body.fs-mode #size-label {
+    z-index: 2;
+  }
+
+  body.fs-mode #fs-overlay {
+    display: none !important;
+  }
+
+
+  #btn-devtools {
+    background: transparent;
+    border: 1px solid var(--accent2);
+    color: var(--accent2);
+  }
+
+  #btn-devtools:hover,
+  #btn-devtools.active {
+    background: var(--accent2);
+    color: #fff;
+  }
+
+  #devtools {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 320px;
+    background: rgba(8,8,14,.98);
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -12px 40px rgba(0,0,0,.45);
+    z-index: 12000;
+    display: none;
+    flex-direction: column;
+    backdrop-filter: blur(10px);
+  }
+
+  #devtools.open {
+    display: flex;
+  }
+
+  #devtools-resizer {
+    height: 6px;
+    cursor: ns-resize;
+    background: linear-gradient(90deg, transparent, rgba(0,229,255,.3), transparent);
+  }
+
+  #devtools-topbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(17,17,24,.95);
+  }
+
+  #devtools-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 12px;
+    letter-spacing: 1px;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+
+  #devtools-tabbar {
+    display: flex;
+    gap: 8px;
+    margin-left: 10px;
+  }
+
+  .devtools-tab {
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    border-radius: 6px;
+    font-size: 10px;
+  }
+
+  .devtools-tab.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0,229,255,.08);
+  }
+
+  #devtools-meta {
+    margin-left: auto;
+    font-size: 10px;
+    color: var(--muted);
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .devtools-mini-btn {
+    padding: 5px 10px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    border-radius: 6px;
+    font-size: 10px;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
+  .devtools-mini-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  #devtools-panels {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+  }
+
+  .devtools-panel {
+    display: none;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .devtools-panel.active {
+    display: block;
+  }
+
+  #console-panel {
+    padding: 0;
+  }
+
+  #console-output {
+    height: 100%;
+    overflow: auto;
+    padding: 10px 12px 16px;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .console-entry {
+    display: grid;
+    grid-template-columns: 80px 70px 1fr;
+    gap: 10px;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(255,255,255,.04);
+    align-items: start;
+  }
+
+  .console-time {
+    color: var(--muted);
+  }
+
+  .console-level {
+    text-transform: uppercase;
+    font-size: 10px;
+    letter-spacing: 1px;
+  }
+
+  .console-level.log { color: var(--accent); }
+  .console-level.warn { color: #fbbf24; }
+  .console-level.error { color: var(--danger); }
+  .console-level.info { color: #60a5fa; }
+
+  .console-message {
+    color: var(--text);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  #application-panel {
+    display: none;
+    height: 100%;
+    overflow: auto;
+    padding: 12px;
+  }
+
+  .app-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(320px, 1fr));
+    gap: 12px;
+  }
+
+  .app-card {
+    border: 1px solid var(--border);
+    background: rgba(17,17,24,.8);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+
+  .app-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--accent);
+  }
+
+  .app-card-body {
+    max-height: 220px;
+    overflow: auto;
+    padding: 10px;
+    font-size: 11px;
+  }
+
+  .kv-row {
+    display: grid;
+    grid-template-columns: minmax(120px, 180px) 1fr;
+    gap: 10px;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(255,255,255,.04);
+  }
+
+  .kv-key {
+    color: var(--accent);
+    word-break: break-word;
+  }
+
+  .kv-value {
+    color: var(--text);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .app-note {
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  .app-note strong {
+    color: var(--text);
+  }
+
+  body.devtools-open {
+    padding-bottom: var(--devtools-height, 320px);
+  }
+
+  body.fs-mode.devtools-open #devtools {
+    z-index: 14000;
+  }
+
+</style>
+</head>
+<body>
+
+<div id="toolbar">
+  <span class="logo">ScreenSim</span>
+  <div class="sep"></div>
+
+  <div class="field-group">
+    <label>URL</label>
+    <input type="text" id="url-input" placeholder="https://exemplo.com" value="https://example.com" />
+    <button id="btn-load">▶ Carregar</button>
+  </div>
+
+  <div class="sep"></div>
+
+  <div class="field-group">
+    <label>W</label>
+    <input type="number" class="dim-input" id="inp-w" value="375" min="100" max="7680" />
+    <label>×</label>
+    <label>H</label>
+    <input type="number" class="dim-input" id="inp-h" value="812" min="100" max="4320" />
+    <label>px</label>
+  </div>
+
+  <div class="sep"></div>
+
+  <div class="presets-row" id="presets"></div>
+
+  <div class="sep"></div>
+
+  <button id="btn-fullscreen" title="Tela cheia com proporção">⛶ Tela Cheia</button>
+  <button id="btn-devtools" title="Inspecionar">⌘ Inspecionar</button>
+  <button id="btn-screenshot" title="Copiar dimensões">⎘ Copiar</button>
+</div>
+
+<div id="fs-overlay">
+  <div id="fs-topbar">
+    <div id="fs-topline">
+      <span id="fs-label">375 × 812 px</span>
+      <div id="fs-ratio-badge"></div>
+      <button id="fs-close" title="Fechar (Esc)">✕ Fechar</button>
+    </div>
+
+    <div id="fs-tabbar">
+      <div id="fs-tabs"></div>
+      <button id="btn-new-tab-fs" title="Nova aba">＋ Nova aba</button>
+    </div>
+  </div>
+
+  <div id="fs-stage">
+    <div id="fs-frame-host">
+      <div id="fs-frame-stack"></div>
+    </div>
+  </div>
+</div>
+
+<div id="statusbar">
+  <span><div class="dot" id="status-dot"></div> <span id="status-text">Pronto</span></span>
+  <span>Viewport: <b id="sb-size">–</b></span>
+  <span>Zoom: <b id="sb-zoom">100%</b></span>
+  <span>Escala: <b id="sb-scale">1×</b></span>
+</div>
+
+<div id="viewport-area">
+  <div id="simulator-shell">
+    <div id="tabbar">
+      <div id="tabs"></div>
+      <button id="btn-new-tab" title="Nova aba">＋ Nova aba</button>
+    </div>
+
+    <div id="frame-wrapper">
+      <div class="device-chrome" id="device-chrome">
+        <div class="chrome-top">
+          <div class="chrome-dot r"></div>
+          <div class="chrome-dot y"></div>
+          <div class="chrome-dot g"></div>
+
+          <div class="chrome-nav">
+            <button id="btn-back" class="chrome-nav-btn" title="Voltar">←</button>
+            <button id="btn-forward" class="chrome-nav-btn" title="Avançar">→</button>
+            <button id="btn-refresh" class="chrome-nav-btn" title="Recarregar">↻</button>
+          </div>
+
+          <span class="chrome-label" id="chrome-label">375 × 812</span>
+        </div>
+
+        <div id="frame-container">
+          <div id="frame-stack"></div>
+        </div>
+      </div>
+      <div id="size-label">375 × 812 px</div>
+    </div>
+  </div>
+</div>
+
+<div id="zoom-controls">
+  <button id="z-in">+</button>
+  <div id="zoom-val">100%</div>
+  <button id="z-out">−</button>
+  <button id="z-fit" title="Ajustar à tela" style="font-size:11px">⊡</button>
+</div>
+
+
+<div id="devtools">
+  <div id="devtools-resizer"></div>
+  <div id="devtools-topbar">
+    <span id="devtools-title">Inspector</span>
+
+    <div id="devtools-tabbar">
+      <button class="devtools-tab active" data-panel="console">Console</button>
+      <button class="devtools-tab" data-panel="application">Application</button>
+    </div>
+
+    <div id="devtools-meta">
+      <span id="devtools-context">Aba ativa: —</span>
+      <button id="btn-devtools-refresh" class="devtools-mini-btn" title="Atualizar painel Application">Atualizar</button>
+      <button id="btn-devtools-clear" class="devtools-mini-btn" title="Limpar console">Limpar console</button>
+      <button id="btn-devtools-close" class="devtools-mini-btn" title="Fechar inspector">Fechar</button>
+    </div>
+  </div>
+
+  <div id="devtools-panels">
+    <div id="console-panel" class="devtools-panel active">
+      <div id="console-output"></div>
+    </div>
+
+    <div id="application-panel" class="devtools-panel">
+      <div class="app-grid">
+        <div class="app-card">
+          <div class="app-card-header">
+            <span>localStorage da aba</span>
+          </div>
+          <div class="app-card-body" id="app-localstorage"></div>
+        </div>
+
+        <div class="app-card">
+          <div class="app-card-header">
+            <span>sessionStorage da aba</span>
+          </div>
+          <div class="app-card-body" id="app-sessionstorage"></div>
+        </div>
+
+        <div class="app-card">
+          <div class="app-card-header">
+            <span>Cookies da aba</span>
+          </div>
+          <div class="app-card-body" id="app-cookies"></div>
+        </div>
+
+        <div class="app-card">
+          <div class="app-card-header">
+            <span>Storage do simulador</span>
+          </div>
+          <div class="app-card-body" id="app-simulatorstorage"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const PRESETS = [
+  { label: 'iPhone SE',         w: 375,  h: 667  },
+  { label: 'iPhone 14',         w: 390,  h: 844  },
+  { label: 'iPhone 14 Pro Max', w: 430,  h: 932  },
+  { label: 'Galaxy S23',        w: 360,  h: 780  },
+  { label: 'iPad Mini',         w: 768,  h: 1024 },
+  { label: 'iPad Pro 11',       w: 834,  h: 1194 },
+  { label: 'Laptop HD',         w: 1280, h: 800  },
+  { label: 'Full HD',           w: 1920, h: 1080 },
+  { label: '2K QHD',            w: 2560, h: 1440 },
+  { label: 'Ultrawide 21:9',    w: 3440, h: 1440 },
+  { label: 'Ultrawide 32:9',    w: 5120, h: 1440 },
+  { label: '4K UHD',            w: 3840, h: 2160 },
+  { label: '320px',             w: 320,  h: 480  }
+];
+
+const DEFAULT_URL = 'https://example.com';
+let currentZoom = 1;
+let activePreset = null;
+let nextTabId = 1;
+let activeTabId = null;
+const tabsData = [];
+let isFullscreenOpen = false;
+let isDevtoolsOpen = false;
+let activeDevtoolsPanel = 'console';
+let devtoolsHeight = 320;
+const consoleEntries = [];
+
+const urlInput       = document.getElementById('url-input');
+const inpW           = document.getElementById('inp-w');
+const inpH           = document.getElementById('inp-h');
+const btnLoad        = document.getElementById('btn-load');
+const btnScreenshot  = document.getElementById('btn-screenshot');
+const frameContainer = document.getElementById('frame-container');
+const frameStack     = document.getElementById('frame-stack');
+const chromeLabel    = document.getElementById('chrome-label');
+const btnBack        = document.getElementById('btn-back');
+const btnForward     = document.getElementById('btn-forward');
+const btnRefresh     = document.getElementById('btn-refresh');
+const sizeLabel      = document.getElementById('size-label');
+const statusDot      = document.getElementById('status-dot');
+const statusText     = document.getElementById('status-text');
+const sbSize         = document.getElementById('sb-size');
+const sbZoom         = document.getElementById('sb-zoom');
+const sbScale        = document.getElementById('sb-scale');
+const zoomVal        = document.getElementById('zoom-val');
+const presetsEl      = document.getElementById('presets');
+const tabsEl         = document.getElementById('tabs');
+const fsTabsEl       = document.getElementById('fs-tabs');
+const btnNewTab      = document.getElementById('btn-new-tab');
+const btnNewTabFs    = document.getElementById('btn-new-tab-fs');
+const fsOverlay      = document.getElementById('fs-overlay');
+const fsFrameHost    = document.getElementById('fs-frame-host');
+const fsFrameStack   = document.getElementById('fs-frame-stack');
+const fsLabel        = document.getElementById('fs-label');
+const fsRatioBadge   = document.getElementById('fs-ratio-badge');
+const btnFullscreen  = document.getElementById('btn-fullscreen');
+const btnDevtools    = document.getElementById('btn-devtools');
+const devtoolsEl     = document.getElementById('devtools');
+const devtoolsResizer = document.getElementById('devtools-resizer');
+const devtoolsContext = document.getElementById('devtools-context');
+const btnDevtoolsRefresh = document.getElementById('btn-devtools-refresh');
+const btnDevtoolsClear = document.getElementById('btn-devtools-clear');
+const btnDevtoolsClose = document.getElementById('btn-devtools-close');
+const consoleOutput  = document.getElementById('console-output');
+const appLocalStorage = document.getElementById('app-localstorage');
+const appSessionStorage = document.getElementById('app-sessionstorage');
+const appCookies = document.getElementById('app-cookies');
+const appSimulatorStorage = document.getElementById('app-simulatorstorage');
+
+
+function formatNowTime() {
+  return new Date().toLocaleTimeString('pt-BR', { hour12: false });
+}
+
+function safeStringify(value) {
+  if (typeof value === 'string') return value;
+  if (value instanceof Error) return value.stack || value.message || String(value);
+  try {
+    return JSON.stringify(value, null, 2);
+  } catch {
+    return String(value);
+  }
+}
+
+function renderConsole() {
+  if (!consoleOutput) return;
+
+  if (!consoleEntries.length) {
+    consoleOutput.innerHTML = '<div class="app-note">Nenhum log capturado ainda.</div>';
+    return;
+  }
+
+  consoleOutput.innerHTML = consoleEntries.map(entry => `
+    <div class="console-entry">
+      <div class="console-time">${entry.time}</div>
+      <div class="console-level ${entry.level}">${entry.level}</div>
+      <div class="console-message">${escapeHtml(entry.message)}</div>
+    </div>
+  `).join('');
+
+  consoleOutput.scrollTop = consoleOutput.scrollHeight;
+}
+
+function pushConsoleEntry(level, args) {
+  const msg = (args || []).map(safeStringify).join(' ');
+  consoleEntries.push({
+    time: formatNowTime(),
+    level,
+    message: msg
+  });
+
+  if (consoleEntries.length > 300) {
+    consoleEntries.splice(0, consoleEntries.length - 300);
+  }
+
+  renderConsole();
+}
+
+function renderKeyValueList(target, rows, emptyText) {
+  if (!rows || !rows.length) {
+    target.innerHTML = `<div class="app-note">${emptyText}</div>`;
+    return;
+  }
+
+  target.innerHTML = rows.map(([key, value]) => `
+    <div class="kv-row">
+      <div class="kv-key">${escapeHtml(String(key))}</div>
+      <div class="kv-value">${escapeHtml(String(value))}</div>
+    </div>
+  `).join('');
+}
+
+function getStorageEntries(storageObj) {
+  const rows = [];
+  for (let i = 0; i < storageObj.length; i++) {
+    const key = storageObj.key(i);
+    rows.push([key, storageObj.getItem(key)]);
+  }
+  return rows;
+}
+
+function renderApplicationBlocked(message) {
+  const note = `<div class="app-note"><strong>Leitura bloqueada.</strong><br>${escapeHtml(message)}</div>`;
+  appLocalStorage.innerHTML = note;
+  appSessionStorage.innerHTML = note;
+  appCookies.innerHTML = note;
+}
+
+function refreshApplicationPanel() {
+  const tab = getActiveTab();
+  if (!tab) return;
+
+  devtoolsContext.textContent = `Aba ativa: ${tab.label || 'Aba'} · ${tab.directUrl || 'sem URL'}`;
+
+  renderKeyValueList(
+    appSimulatorStorage,
+    Object.keys(localStorage).map(k => [k, localStorage.getItem(k)]),
+    'O simulador não possui dados no localStorage.'
+  );
+
+  if (!tab.hasLoaded) {
+    renderApplicationBlocked('Carregue uma página para consultar storage e cookies.');
+    return;
+  }
+
+  try {
+    const frameWindow = tab.frame.contentWindow;
+    const frameDocument = tab.frame.contentDocument;
+
+    const localRows = getStorageEntries(frameWindow.localStorage || frameWindow.window.localStorage);
+    const sessionRows = getStorageEntries(frameWindow.sessionStorage || frameWindow.window.sessionStorage);
+    const cookieRows = (frameDocument.cookie || '')
+      .split(';')
+      .map(item => item.trim())
+      .filter(Boolean)
+      .map(item => {
+        const idx = item.indexOf('=');
+        return idx >= 0 ? [item.slice(0, idx), item.slice(idx + 1)] : [item, ''];
+      });
+
+    renderKeyValueList(appLocalStorage, localRows, 'Nenhum item no localStorage da aba.');
+    renderKeyValueList(appSessionStorage, sessionRows, 'Nenhum item no sessionStorage da aba.');
+    renderKeyValueList(appCookies, cookieRows, 'Nenhum cookie visível para esta aba.');
+  } catch (err) {
+    renderApplicationBlocked('Esta página está em outro domínio ou protegida. O painel Application funciona plenamente em páginas same-origin ou servidas por proxy no mesmo domínio.');
+  }
+}
+
+function setDevtoolsPanel(panel) {
+  activeDevtoolsPanel = panel;
+  document.querySelectorAll('.devtools-tab').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.panel === panel);
+  });
+  document.querySelectorAll('.devtools-panel').forEach(el => {
+    el.classList.toggle('active', el.id === `${panel}-panel`);
+  });
+
+  if (panel === 'application') {
+    refreshApplicationPanel();
+  }
+}
+
+function openDevtools() {
+  isDevtoolsOpen = true;
+  devtoolsEl.classList.add('open');
+  btnDevtools.classList.add('active');
+  document.body.classList.add('devtools-open');
+  document.body.style.setProperty('--devtools-height', `${devtoolsHeight}px`);
+  devtoolsEl.style.height = `${devtoolsHeight}px`;
+  renderConsole();
+  refreshApplicationPanel();
+}
+
+function closeDevtools() {
+  isDevtoolsOpen = false;
+  devtoolsEl.classList.remove('open');
+  btnDevtools.classList.remove('active');
+  document.body.classList.remove('devtools-open');
+}
+
+function toggleDevtools() {
+  if (isDevtoolsOpen) {
+    closeDevtools();
+  } else {
+    openDevtools();
+  }
+}
+
+function attachInspectableFrame(tab) {
+  try {
+    const frameWindow = tab.frame.contentWindow;
+    if (!frameWindow || frameWindow.__screenSimInspectorAttached) return;
+
+    frameWindow.__screenSimInspectorAttached = true;
+    const originalConsole = frameWindow.console || {};
+    const methods = ['log', 'warn', 'error', 'info'];
+
+    methods.forEach(method => {
+      const original = typeof originalConsole[method] === 'function'
+        ? originalConsole[method].bind(originalConsole)
+        : null;
+
+      frameWindow.console[method] = (...args) => {
+        pushConsoleEntry(method, [`[${tab.label}]`, ...args]);
+        if (original) original(...args);
+      };
+    });
+
+    frameWindow.addEventListener('error', (event) => {
+      pushConsoleEntry('error', [`[${tab.label}]`, event.message || 'Erro na página']);
+    });
+
+    frameWindow.addEventListener('unhandledrejection', (event) => {
+      pushConsoleEntry('error', [`[${tab.label}]`, 'Promise rejeitada', event.reason]);
+    });
+
+    pushConsoleEntry('info', [`Inspector conectado à aba "${tab.label}"`]);
+  } catch (err) {
+    pushConsoleEntry('warn', [`Inspector da aba "${tab.label}" limitado por cross-origin.`]);
+  }
+}
+
+function normalizeUrl(url) {
+  let value = (url || '').trim();
+  if (!value) return '';
+  if (!/^https?:\/\//i.test(value)) value = 'https://' + value;
+  return value;
+}
+
+function buildProxyUrl(url) {
+  /*
+    SOLUCAO REAL PARA X-FRAME-OPTIONS / CSP frame-ancestors:
+    1) Crie um backend/proxy no seu dominio.
+    2) O backend faz fetch da pagina remota.
+    3) Remove ou reescreve:
+       - X-Frame-Options
+       - Content-Security-Policy (frame-ancestors)
+    4) Reescreve links/assets relativos.
+    5) Entrega o HTML pelo seu proprio dominio.
+
+    Exemplo:
+    return '/proxy?url=' + encodeURIComponent(url);
+
+    Enquanto nao houver proxy, o simulador tenta abrir a URL direta.
+  */
+  return url;
+}
+
+function escapeHtml(str) {
+  return String(str || '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#039;');
+}
+
+function getActiveTab() {
+  return tabsData.find(t => t.id === activeTabId) || tabsData[0] || null;
+}
+
+function setStatus(type, text) {
+  statusDot.className = 'dot ' + type;
+  statusText.textContent = text;
+}
+
+function updateTabLabelFromUrl(tab) {
+  try {
+    const u = new URL(tab.url);
+    tab.label = u.hostname.replace(/^www\./, '') || tab.label;
+  } catch {}
+}
+
+function makePlaceholder() {
+  const placeholder = document.createElement('div');
+  placeholder.className = 'placeholder';
+  placeholder.style.display = 'flex';
+  placeholder.innerHTML = `
+    <span class="big">🖥️</span>
+    <p>Digite uma URL e clique em<br><b>▶ Carregar</b> para simular</p>
+  `;
+  return placeholder;
+}
+
+function makeErrorOverlay() {
+  const error = document.createElement('div');
+  error.className = 'error-overlay';
+  error.innerHTML = `
+    <span class="err-icon">⚠️</span>
+    <strong>Não foi possível carregar</strong>
+    <p>Alguns sites bloqueiam iframe com X-Frame-Options ou CSP frame-ancestors. Para Google/Facebook e similares, use um proxy reverso no backend e configure a função buildProxyUrl().</p>
+  `;
+  return error;
+}
+
+function makeStage(frameClass) {
+  const wrapper = document.createElement('div');
+  wrapper.className = frameClass === 'tab-frame-fs' ? 'fs-wrapper' : 'tab-stage';
+
+  const placeholder = makePlaceholder();
+  const errorOverlay = makeErrorOverlay();
+
+  const iframe = document.createElement('iframe');
+  iframe.className = frameClass;
+  iframe.src = 'about:blank';
+  iframe.scrolling = 'yes';
+  iframe.sandbox = 'allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads';
+
+  wrapper.appendChild(placeholder);
+  wrapper.appendChild(iframe);
+  wrapper.appendChild(errorOverlay);
+
+  return { wrapper, iframe, placeholder, errorOverlay };
+}
+
+function attachFrameEvents(tab, mode) {
+  const iframe = mode === 'fs' ? tab.fsFrame : tab.frame;
+  const errorOverlay = mode === 'fs' ? tab.fsErrorOverlay : tab.errorOverlay;
+  const placeholder = mode === 'fs' ? tab.fsPlaceholder : tab.placeholder;
+
+  iframe.onload = () => {
+    placeholder.style.display = 'none';
+    errorOverlay.style.display = 'none';
+
+    if (mode === 'normal' && tab.id === activeTabId) {
+      try {
+        const title = iframe.contentDocument?.title;
+        setStatus('ok', 'Carregado' + (title ? `: ${title}` : ''));
+      } catch {
+        setStatus('ok', 'Carregado (cross-origin)');
+      }
+      syncCurrentUrlFromTab(tab);
+    }
+
+    if (mode === 'normal') {
+      attachInspectableFrame(tab);
+
+      if (isDevtoolsOpen && activeDevtoolsPanel === 'application') {
+        refreshApplicationPanel();
+      }
+    }
+  };
+
+  iframe.onerror = () => {
+    errorOverlay.style.display = 'flex';
+    placeholder.style.display = 'none';
+
+    if (mode === 'normal' && tab.id === activeTabId) {
+      setStatus('err', 'Falha ao carregar');
+    }
+  };
+}
+
+
+function updateNavButtons() {
+  const tab = getActiveTab();
+  if (!tab) {
+    btnBack.disabled = true;
+    btnForward.disabled = true;
+    btnRefresh.disabled = true;
+    return;
+  }
+
+  btnBack.disabled = tab.historyIndex <= 0;
+  btnForward.disabled = tab.historyIndex < 0 || tab.historyIndex >= tab.historyEntries.length - 1;
+  btnRefresh.disabled = !tab.hasLoaded;
+}
+
+function syncCurrentUrlFromTab(tab) {
+  if (!tab || tab.id !== activeTabId) return;
+  urlInput.value = tab.directUrl || '';
+  updateNavButtons();
+}
+
+function pushHistoryEntry(tab, url) {
+  if (!tab || !url) {
+    updateNavButtons();
+    return;
+  }
+
+  if (tab.historyIndex < tab.historyEntries.length - 1) {
+    tab.historyEntries = tab.historyEntries.slice(0, tab.historyIndex + 1);
+  }
+
+  if (tab.historyEntries[tab.historyIndex] !== url) {
+    tab.historyEntries.push(url);
+    tab.historyIndex = tab.historyEntries.length - 1;
+  }
+
+  tab.directUrl = url;
+  tab.url = buildProxyUrl(url);
+  updateTabLabelFromUrl(tab);
+  syncCurrentUrlFromTab(tab);
+  renderTabs();
+}
+
+function replaceCurrentHistoryEntry(tab, url) {
+  if (!tab || !url) {
+    updateNavButtons();
+    return;
+  }
+
+  if (tab.historyIndex < 0) {
+    tab.historyEntries = [url];
+    tab.historyIndex = 0;
+  } else {
+    tab.historyEntries[tab.historyIndex] = url;
+  }
+
+  tab.directUrl = url;
+  tab.url = buildProxyUrl(url);
+  updateTabLabelFromUrl(tab);
+  syncCurrentUrlFromTab(tab);
+  renderTabs();
+}
+
+
+function navigateHistory(delta) {
+  const tab = getActiveTab();
+  if (!tab) return;
+
+  const targetIndex = tab.historyIndex + delta;
+  if (targetIndex < 0 || targetIndex >= tab.historyEntries.length) return;
+
+  const targetUrl = tab.historyEntries[targetIndex];
+  if (!targetUrl) return;
+
+  tab.historyIndex = targetIndex;
+  tab.directUrl = targetUrl;
+  tab.url = buildProxyUrl(targetUrl);
+
+  setStatus('loading', delta < 0 ? 'Voltando…' : 'Avançando…');
+  tryLoadIntoFrame(tab.frame, tab.placeholder, tab.errorOverlay, tab.url);
+  syncCurrentUrlFromTab(tab);
+  renderTabs();
+}
+
+function reloadActiveTab() {
+  const tab = getActiveTab();
+  if (!tab || !tab.hasLoaded) return;
+
+  setStatus('loading', 'Recarregando…');
+  tryLoadIntoFrame(tab.frame, tab.placeholder, tab.errorOverlay, tab.url);
+  syncCurrentUrlFromTab(tab);
+}
+
+function createTab(data = {}) {
+  const mainStage = makeStage('tab-frame');
+  const fsStage = makeStage('tab-frame-fs');
+
+  const tab = {
+    id: nextTabId++,
+    label: data.label || `Aba ${tabsData.length + 1}`,
+    url: data.url || DEFAULT_URL,
+    directUrl: data.url || DEFAULT_URL,
+    w: data.w || 375,
+    h: data.h || 812,
+    preset: data.preset ?? null,
+    hasLoaded: false,
+    historyEntries: [],
+    historyIndex: -1,
+
+    stage: mainStage.wrapper,
+    frame: mainStage.iframe,
+    placeholder: mainStage.placeholder,
+    errorOverlay: mainStage.errorOverlay,
+
+    fsStage: fsStage.wrapper,
+    fsFrame: fsStage.iframe,
+    fsPlaceholder: fsStage.placeholder,
+    fsErrorOverlay: fsStage.errorOverlay
+  };
+
+  attachFrameEvents(tab, 'normal');
+  attachFrameEvents(tab, 'fs');
+
+  frameStack.appendChild(tab.stage);
+  fsFrameStack.appendChild(tab.fsStage);
+
+  tabsData.push(tab);
+  activeTabId = tab.id;
+  renderTabs();
+  syncControlsFromTab(tab);
+  mountActiveTab();
+  return tab;
+}
+
+function closeTab(id) {
+  if (tabsData.length === 1) return;
+
+  const idx = tabsData.findIndex(t => t.id === id);
+  if (idx === -1) return;
+
+  const [removedTab] = tabsData.splice(idx, 1);
+  removedTab.stage.remove();
+  removedTab.fsStage.remove();
+
+  if (activeTabId === id) {
+    activeTabId = (tabsData[idx] || tabsData[idx - 1] || tabsData[0]).id;
+  }
+
+  const tab = getActiveTab();
+  syncControlsFromTab(tab);
+  mountActiveTab();
+  renderTabs();
+}
+
+function renderTabs() {
+  const renderList = (container) => {
+    container.innerHTML = '';
+
+    tabsData.forEach(tab => {
+      const tabEl = document.createElement('div');
+      tabEl.className = 'sim-tab' + (tab.id === activeTabId ? ' active' : '');
+
+      let host = 'sem URL';
+      try {
+        host = new URL(tab.directUrl || tab.url).hostname;
+      } catch {}
+
+      tabEl.innerHTML = `
+        <div class="sim-tab-main">
+          <span class="sim-tab-title">${escapeHtml(tab.label)}</span>
+          <span class="sim-tab-sub">${tab.w} × ${tab.h} · ${escapeHtml(host)}</span>
+        </div>
+        <button class="sim-tab-close" title="Fechar aba">×</button>
+      `;
+
+      tabEl.addEventListener('click', (e) => {
+        if (e.target.closest('.sim-tab-close')) return;
+        activeTabId = tab.id;
+        syncControlsFromTab(tab);
+        mountActiveTab();
+        renderTabs();
+      });
+
+      tabEl.querySelector('.sim-tab-close').addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeTab(tab.id);
+      });
+
+      container.appendChild(tabEl);
+    });
+  };
+
+  renderList(tabsEl);
+  renderList(fsTabsEl);
+}
+
+function syncControlsFromTab(tab) {
+  if (!tab) return;
+  urlInput.value = tab.directUrl || '';
+  inpW.value = tab.w;
+  inpH.value = tab.h;
+  activePreset = tab.preset;
+  document.querySelectorAll('.preset-btn').forEach((b, i) => {
+    b.classList.toggle('active', i === activePreset);
+  });
+  devtoolsContext.textContent = `Aba ativa: ${tab.label || 'Aba'} · ${tab.directUrl || 'sem URL'}`;
+  updateNavButtons();
+  if (isDevtoolsOpen && activeDevtoolsPanel === 'application') {
+    refreshApplicationPanel();
+  }
+}
+
+function getAvailableSpace() {
+  const area = document.getElementById('viewport-area');
+  return {
+    w: area.clientWidth - 72,
+    h: area.clientHeight - 140
+  };
+}
+
+function computeScale(w, h) {
+  const avail = getAvailableSpace();
+  const scaleW = avail.w / w;
+  const scaleH = avail.h / h;
+  return Math.min(scaleW, scaleH, 1);
+}
+
+function applyDimensions(fitAuto = true) {
+  const tab = getActiveTab();
+  if (!tab) return;
+
+  const w = parseInt(inpW.value, 10) || tab.w || 375;
+  const h = parseInt(inpH.value, 10) || tab.h || 812;
+
+  tab.w = w;
+  tab.h = h;
+
+  chromeLabel.textContent = `${w} × ${h}`;
+  sizeLabel.textContent = `${w} × ${h} px`;
+  sbSize.textContent = `${w} × ${h}`;
+
+  if (fitAuto) {
+    currentZoom = isFullscreenOpen ? computeFullscreenScale(w, h) : computeScale(w, h);
+  }
+
+  const displayW = Math.round(w * currentZoom);
+  const displayH = Math.round(h * currentZoom);
+
+  tab.stage.style.width = displayW + 'px';
+  tab.stage.style.height = displayH + 'px';
+
+  tab.frame.style.width = w + 'px';
+  tab.frame.style.height = h + 'px';
+  tab.frame.style.transform = `scale(${currentZoom})`;
+
+  frameContainer.style.width = displayW + 'px';
+  frameContainer.style.height = displayH + 'px';
+  frameStack.style.width = displayW + 'px';
+  frameStack.style.height = displayH + 'px';
+
+  sbZoom.textContent = Math.round(currentZoom * 100) + '%';
+  sbScale.textContent = currentZoom.toFixed(2) + '×';
+  zoomVal.textContent = Math.round(currentZoom * 100) + '%';
+
+  if (isFullscreenOpen) {
+    applyFullscreenDimensions();
+  }
+
+  renderTabs();
+}
+
+function gcd(a, b) {
+  return b === 0 ? a : gcd(b, a % b);
+}
+
+function computeFullscreenScale(w, h) {
+  const topbarHeight = 0;
+  const sw = window.innerWidth - 48;
+  const sh = window.innerHeight - topbarHeight - 48;
+  return Math.min(sw / w, sh / h, 1);
+}
+
+function applyFullscreenDimensions() {
+  const tab = getActiveTab();
+  if (!tab) return;
+
+  const w = tab.w;
+  const h = tab.h;
+  const d = gcd(w, h);
+
+  fsRatioBadge.textContent = `${w / d}:${h / d}`;
+  fsLabel.textContent = `${w} × ${h} px`;
+
+  const scale = computeFullscreenScale(w, h);
+  const displayW = Math.round(w * scale);
+  const displayH = Math.round(h * scale);
+
+  tab.stage.style.width = displayW + 'px';
+  tab.stage.style.height = displayH + 'px';
+  tab.frame.style.width = w + 'px';
+  tab.frame.style.height = h + 'px';
+  tab.frame.style.transform = `scale(${scale})`;
+
+  frameContainer.style.width = displayW + 'px';
+  frameContainer.style.height = displayH + 'px';
+  frameStack.style.width = displayW + 'px';
+  frameStack.style.height = displayH + 'px';
+
+  fsLabel.textContent = `${w} × ${h} px`;
+}
+
+function mountActiveTab() {
+  const tab = getActiveTab();
+  if (!tab) return;
+
+  tabsData.forEach(item => {
+    item.stage.classList.toggle('is-active', item.id === tab.id);
+    item.fsStage.classList.toggle('is-active', item.id === tab.id);
+  });
+
+  applyDimensions(true);
+}
+
+function clearActivePreset() {
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+  activePreset = null;
+  const tab = getActiveTab();
+  if (tab) tab.preset = null;
+}
+
+function applyPreset(i) {
+  const p = PRESETS[i];
+  const tab = getActiveTab();
+  if (!tab) return;
+
+  inpW.value = p.w;
+  inpH.value = p.h;
+  activePreset = i;
+
+  tab.w = p.w;
+  tab.h = p.h;
+  tab.preset = i;
+  if (!tab.hasLoaded) tab.label = p.label;
+
+  document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+  presetsEl.children[i].classList.add('active');
+
+  applyDimensions();
+  renderTabs();
+}
+
+function tryLoadIntoFrame(frame, placeholder, errorOverlay, finalUrl) {
+  placeholder.style.display = 'none';
+  errorOverlay.style.display = 'none';
+  frame.src = finalUrl;
+}
+
+function loadSite() {
+  const tab = getActiveTab();
+  if (!tab) return;
+
+  const directUrl = normalizeUrl(urlInput.value);
+  if (!directUrl) return;
+
+  const finalUrl = buildProxyUrl(directUrl);
+
+  tab.hasLoaded = true;
+  pushHistoryEntry(tab, directUrl);
+
+  setStatus('loading', 'Carregando…');
+
+  tryLoadIntoFrame(tab.frame, tab.placeholder, tab.errorOverlay, finalUrl);
+
+  applyDimensions(true);
+  renderTabs();
+  updateNavButtons();
+
+  const activeLoadId = tab.id;
+  setTimeout(() => {
+    if (getActiveTab()?.id === activeLoadId) {
+      setStatus('ok', 'Carregado (ou bloqueado pelo site)');
+    }
+  }, 4000);
+}
+
+function openFullscreen() {
+  if (isFullscreenOpen) return;
+  isFullscreenOpen = true;
+  document.body.classList.add('fs-mode');
+  applyDimensions(true);
+  document.documentElement.requestFullscreen?.().catch(() => {});
+}
+
+function closeFullscreen() {
+  isFullscreenOpen = false;
+  document.body.classList.remove('fs-mode');
+  applyDimensions(true);
+  if (document.fullscreenElement) {
+    document.exitFullscreen?.().catch(() => {});
+  }
+}
+
+PRESETS.forEach((p, i) => {
+  const btn = document.createElement('button');
+  btn.className = 'preset-btn';
+  btn.textContent = p.label;
+  btn.dataset.i = i;
+  btn.onclick = () => applyPreset(i);
+  presetsEl.appendChild(btn);
+});
+
+btnLoad.onclick = loadSite;
+urlInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') loadSite();
+});
+
+inpW.addEventListener('change', () => {
+  clearActivePreset();
+  const tab = getActiveTab();
+  if (tab) tab.w = parseInt(inpW.value, 10) || tab.w;
+  applyDimensions(true);
+});
+
+inpH.addEventListener('change', () => {
+  clearActivePreset();
+  const tab = getActiveTab();
+  if (tab) tab.h = parseInt(inpH.value, 10) || tab.h;
+  applyDimensions(true);
+});
+
+btnNewTab.onclick = createNewTabFromCurrent;
+btnNewTabFs.onclick = createNewTabFromCurrent;
+
+function createNewTabFromCurrent() {
+  const base = getActiveTab();
+  createTab({
+    url: base?.directUrl || DEFAULT_URL,
+    w: base?.w || 375,
+    h: base?.h || 812,
+    preset: base?.preset ?? null,
+    label: `Aba ${tabsData.length + 1}`
+  });
+}
+
+document.getElementById('z-in').onclick = () => {
+  currentZoom = Math.min(currentZoom + 0.1, 3);
+  applyDimensions(false);
+};
+
+document.getElementById('z-out').onclick = () => {
+  currentZoom = Math.max(currentZoom - 0.1, 0.1);
+  applyDimensions(false);
+};
+
+document.getElementById('z-fit').onclick = () => {
+  applyDimensions(true);
+};
+
+btnFullscreen.onclick = openFullscreen;
+document.getElementById('fs-close').onclick = closeFullscreen;
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && fsOverlay.classList.contains('open')) {
+    closeFullscreen();
+  }
+});
+
+document.addEventListener('fullscreenchange', () => {
+  const nowFullscreen = !!document.fullscreenElement;
+  if (isFullscreenOpen !== nowFullscreen) {
+    isFullscreenOpen = nowFullscreen;
+    document.body.classList.toggle('fs-mode', nowFullscreen);
+  }
+  applyDimensions(true);
+});
+
+window.addEventListener('resize', () => {
+  applyDimensions(true);
+});
+
+btnScreenshot.onclick = () => {
+  const tab = getActiveTab();
+  const w = inpW.value;
+  const h = inpH.value;
+  const url = urlInput.value;
+  const text = `${tab?.label || 'Aba'} — ${w}×${h} — ${url}`;
+
+  navigator.clipboard?.writeText(text).then(() => {
+    btnScreenshot.textContent = '✓ Copiado!';
+    setTimeout(() => btnScreenshot.textContent = '⎘ Copiar', 1500);
+  });
+};
+
+
+btnBack.onclick = () => navigateHistory(-1);
+btnForward.onclick = () => navigateHistory(1);
+btnRefresh.onclick = () => reloadActiveTab();
+
+
+btnDevtools.onclick = () => toggleDevtools();
+btnDevtoolsRefresh.onclick = () => refreshApplicationPanel();
+btnDevtoolsClear.onclick = () => {
+  consoleEntries.length = 0;
+  renderConsole();
+};
+btnDevtoolsClose.onclick = () => closeDevtools();
+
+document.querySelectorAll('.devtools-tab').forEach(btn => {
+  btn.addEventListener('click', () => setDevtoolsPanel(btn.dataset.panel));
+});
+
+(function setupDevtoolsResize() {
+  let resizing = false;
+
+  devtoolsResizer.addEventListener('mousedown', () => {
+    resizing = true;
+    document.body.style.userSelect = 'none';
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (!resizing) return;
+    const next = Math.min(Math.max(window.innerHeight - e.clientY, 180), Math.round(window.innerHeight * 0.8));
+    devtoolsHeight = next;
+    devtoolsEl.style.height = `${devtoolsHeight}px`;
+    document.body.style.setProperty('--devtools-height', `${devtoolsHeight}px`);
+  });
+
+  window.addEventListener('mouseup', () => {
+    resizing = false;
+    document.body.style.userSelect = '';
+  });
+})();
+
+window.addEventListener('error', (event) => {
+  pushConsoleEntry('error', ['[simulador]', event.message || 'Erro inesperado']);
+});
+
+window.addEventListener('unhandledrejection', (event) => {
+  pushConsoleEntry('error', ['[simulador]', 'Promise rejeitada', event.reason]);
+});
+
+['log', 'warn', 'error', 'info'].forEach(method => {
+  const original = console[method].bind(console);
+  console[method] = (...args) => {
+    pushConsoleEntry(method, ['[simulador]', ...args]);
+    original(...args);
+  };
+});
+
+createTab({ label: 'iPhone SE', w: 375, h: 667, preset: 0, url: DEFAULT_URL });
+applyPreset(0);
+updateNavButtons();
+</script>
+</body>
+</html>
